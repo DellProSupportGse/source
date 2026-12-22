@@ -19,10 +19,12 @@
 
     Alternatively, uncomment the auto-execute block at the bottom.
 .Updates
+    2026/12/22:v1.0.5    1. Bug Fix: TP - Remove Test-Cluster from Azure Local collections
+
     2026/10/20:v1.0.4    1. Bug Fix: TP - Get ALL CSVs regardless if they are from a virtual disk
                          2. New Feature: TP - Gather iSCSI and FC information
 
-    2026/10/05:v1.0.3    1. New Update: TP - No longer stop script from the Show-Error function
+    2026/10/xx:v1.0.3    1. New Update: TP - No longer stop script from the Show-Error function
 
     2026/09/28:v1.0.2    1. New feature: TP - Added running Test-Cluster
                          2. New feature: TP - At JGs request, added Get-PNPDevice -Cimsession _C_
@@ -35,7 +37,7 @@
 #>
 # CONVERSION: replaced $Module with script-scope variables
 $script:ModuleName   = 'GetDellSDDC'
-$script:ScriptVersion = '1.0.4'
+$script:ScriptVersion = '1.0.5'
 
 ###############################################################################
 # region CommonFuncBlock — helpers shared with child jobs/sessions
@@ -2024,12 +2026,13 @@ function Invoke-GetDellSDDC {
             try { $o = Get-CauClusterRole; $o | Export-Clixml ($using:Path + "GetCauClusterRole.XML") }
             catch { Write-Warning "Unable to get CAU Cluster Role `nError=$($_.Exception.Message)" }
         }
-        
-        Show-Update "Start Test-Cluster..."
-        $testClusterRun=$true
-        $JobStatic += start-job -Name TestCluster {
-            try { $o = Test-Cluster; $o | Export-Clixml ($using:Path + "TestCluster.XML") }
-            catch { Write-Warning "Unable to run Test-Cluster. `nError=$($_.Exception.Message)" }
+        if (!(gcm Get-StampInformation -ErrorAction SilentlyContinue)) {
+            Show-Update "Start Test-Cluster..."
+            $testClusterRun=$true
+            $JobStatic += start-job -Name TestCluster {
+                try { $o = Test-Cluster; $o | Export-Clixml ($using:Path + "TestCluster.XML") }
+                catch { Write-Warning "Unable to run Test-Cluster. `nError=$($_.Exception.Message)" }
+            }
         }
 
         Show-Update "Start gather of Network ATC information..."
