@@ -26,6 +26,9 @@ Specifies if the collected data should be uploaded in Azure for analysis
 Specifies to show debug information
 
 .UPDATES
+    2026/12/22:v2.11 -  1. Bug Fix: TP - Fixed where Virtual Disk ProvisioningType was blank in some cases.
+                        2. New Feature: TP - In Virtual Disks table, added ExtentSizeMB for AllocationUnitSize and changed OperationalStatus to OpStatus
+    
     2026/11/11:v2.10 -  1. Bug Fix: TP - Added Starting Maintenance Mode to possible physical disk status
                         2. Bug Fix: TP - Fixed devin AI summary process that was caused by 2.09
 
@@ -110,7 +113,7 @@ param (
     [boolean]$debug = $false
 )
 
-$CluChkVer="2.10"
+$CluChkVer="2.11"
 
 #Fix "The response content cannot be parsed because the Internet Explorer engine is not available"
 try {if (Test-Path "HKCU:\SOFTWARE\Microsoft\Internet Explorer\Main") {Set-ItemProperty -Path "HKCU:\SOFTWARE\Microsoft\Internet Explorer\Main" -Name "DisableFirstRunCustomize" -Value 2 -ErrorAction SilentlyContinue}} catch {}
@@ -3467,7 +3470,7 @@ If($ClusterPool.count -eq 0){$html+='<h5><span style="color: #a4262c; background
         If (($VirtualDisks | Where {$_.IsDeduplicationEnabled -eq $false}).count -eq $VirtualDisks.count) {$DedupDisabled=$True} else {$DedupDisabled=$False}
         $VirtualDisks=$SDDCFiles."GetVirtualDisk" |`
         Sort-Object HealthStatus -Descending | Select-Object FriendlyName,`
-        @{Label='OperationalStatus';Expression={If ($_.OperationalStatus -match "\d") {Switch($_.OperationalStatus -replace [regex]::match($_.OperationalStatus,"\\d+")){`
+        @{Label='OpStatus';Expression={If ($_.OperationalStatus -match "\d") {Switch($_.OperationalStatus -replace [regex]::match($_.OperationalStatus,"\\d+")){`
           '0'{'Unknown'}`
           '1'{'Other'}`
           '2'{'OK'}`
@@ -3502,7 +3505,8 @@ If($ClusterPool.count -eq 0){$html+='<h5><span style="color: #a4262c; background
           '2'{'By Policy'}`
           '5'{'Unknown'}`
         }} else {$_.DetachedReason}}},
-        FileSystem,@{Label='ProvisioningType';Expression={if ($_.ProvisioningType -ne "Fixed" -and $_.ProvisioningType -ne "Thin") {@("","Thin","Fixed")[$_.ProvisioningType]}}},
+        @{Label='ExtentSizeMB';Expression={$_.AllocationUnitSize/1MB}},
+        FileSystem,@{Label='ProvisioningType';Expression={if ($_.ProvisioningType -ne "Fixed" -and $_.ProvisioningType -ne "Thin") {@("","Thin","Fixed")[$_.ProvisioningType]}else {$_.ProvisioningType}}},
         IsSnapshot,@{Label='Access';Expression={If ($_.Access -match "\d") {@('Unknown', 'RREEDDRead Only', 'RREEDDWrite Only', 'Read/Write', 'RREEDDWrite Once')[$_.Access]} else {"RREEDD"*($_.Access -ne "Read/Write")+$_.Access}}},
         @{Label='Dedup Enabled';Expression={if ($DedupDisabled -and $DeDupTask -and $SysInfo[0].SysModel -notmatch "^APEX") {"RREEDD"+$_.IsDeduplicationEnabled} else {$_.IsDeduplicationEnabled}}},@{Label='DeDup Last Run';Expression={If ($DeDupTask) {$DeDupTask.TimeCreated.GetDateTimeFormats('s')}}}
         #$VirtualDisks | FT -AutoSize -Wrap
